@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import PersonalInfo from './components/PersonalInfo';
 import ProfileSummary from './components/ProfileSummary';
 import EducationSection from './components/Education';
@@ -10,14 +10,7 @@ import CertificationsSection from './components/Certifications';
 import ProjectsSection from './components/Projects';
 import ResumePreview from './components/ResumePreview';
 import { HiChevronRight, HiDownload, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck } from 'react-icons/hi';
-import { useReactToPrint } from 'react-to-print';
-// import jsPDF from 'jspdf';
-// import html2canvas from 'html2canvas';
-import html2pdf from 'html2pdf.js';
 import { saveAs } from 'file-saver';
-// Remove the unused imports:
-// import jsPDF from 'jspdf';
-// import html2canvas from 'html2canvas';
 
 // Navigation items with icons
 const navigationItems = [
@@ -31,58 +24,60 @@ const navigationItems = [
 ];
 
 export default function Home() {
-  const [personalInfo, setPersonalInfo] = useState(() => {
-    const saved = localStorage.getItem('personalInfo');
-    return saved ? JSON.parse(saved) : {
-      name: '',
-      designation: '',
-      email: '',
-      phone: '',
-      location: '',
-      portfolio: '',
-      github: '',
-      twitter: '',
-      linkedin: '',
-    };
+  const [personalInfo, setPersonalInfo] = useState<any>({
+    name: '',
+    designation: '',
+    email: '',
+    phone: '',
+    location: '',
+    portfolio: '',
+    github: '',
+    twitter: '',
+    linkedin: '',
   });
+  const [profileSummary, setProfileSummary] = useState<string>('');
+  const [education, setEducation] = useState<any[]>([]);
+  const [experience, setExperience] = useState<any[]>([]);
+  const [skills, setSkills] = useState<any[]>([]);
+  const [certifications, setCertifications] = useState<any[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
 
-  const [profileSummary, setProfileSummary] = useState(() => {
-    const saved = localStorage.getItem('profileSummary');
-    return saved ? JSON.parse(saved) : '';
-  });
-  
-  const [education, setEducation] = useState<any[]>(() => {
-    const saved = localStorage.getItem('education');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
-  const [experience, setExperience] = useState<any[]>(() => {
-    const saved = localStorage.getItem('experience');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
-  const [skills, setSkills] = useState<any[]>(() => {
-    const saved = localStorage.getItem('skills');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
-  const [certifications, setCertifications] = useState<any[]>(() => {
-    const saved = localStorage.getItem('certifications');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
-  const [projects, setProjects] = useState<any[]>(() => {
-    const saved = localStorage.getItem('projects');
-    return saved ? JSON.parse(saved) : [];
-  });
-  
   const [activeSection, setActiveSection] = useState('personal');
   const [isDownloading, setIsDownloading] = useState(false);
+  // True once saved data has been read from localStorage (client-only, after mount).
+  const [hydrated, setHydrated] = useState(false);
 
-  const resumeRef = useRef<HTMLDivElement>(null);
-
-  // Save data to local storage whenever any state changes
+  // Load saved data after mount. localStorage does not exist during server pre-rendering.
   useEffect(() => {
+    const load = (key: string) => {
+      try {
+        const saved = localStorage.getItem(key);
+        return saved ? JSON.parse(saved) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const pi = load('personalInfo');
+    if (pi !== undefined) setPersonalInfo(pi);
+    const ps = load('profileSummary');
+    if (ps !== undefined) setProfileSummary(ps);
+    const ed = load('education');
+    if (ed !== undefined) setEducation(ed);
+    const ex = load('experience');
+    if (ex !== undefined) setExperience(ex);
+    const sk = load('skills');
+    if (sk !== undefined) setSkills(sk);
+    const ce = load('certifications');
+    if (ce !== undefined) setCertifications(ce);
+    const pr = load('projects');
+    if (pr !== undefined) setProjects(pr);
+    setHydrated(true);
+  }, []);
+
+  // Save data to local storage whenever any state changes (only after the initial load,
+  // so the empty defaults never overwrite what was saved).
+  useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem('personalInfo', JSON.stringify(personalInfo));
     localStorage.setItem('profileSummary', JSON.stringify(profileSummary));
     localStorage.setItem('education', JSON.stringify(education));
@@ -90,7 +85,7 @@ export default function Home() {
     localStorage.setItem('skills', JSON.stringify(skills));
     localStorage.setItem('certifications', JSON.stringify(certifications));
     localStorage.setItem('projects', JSON.stringify(projects));
-  }, [personalInfo, profileSummary, education, experience, skills, certifications, projects]);
+  }, [hydrated, personalInfo, profileSummary, education, experience, skills, certifications, projects]);
 
   // Calculate progress
   const calculateProgress = () => {
@@ -110,28 +105,36 @@ export default function Home() {
 
   const progress = calculateProgress();
 
-  const handleDownloadPDF = useReactToPrint({
-    content: () => resumeRef.current,
-    documentTitle: `${personalInfo.name || 'Resume'}.pdf`,
-    pageStyle: `
-      @page {
-        size: A4;
-        margin: 20mm;
-      }
-      @media print {
-        body {
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-        
-        .resume-container {
-          width: 100% !important;
-          height: 100% !important;
-          transform: none !important;
-        }
-      }
-    `,
-  });
+  const handleDownloadPDF = async () => {
+    if (isDownloading) return;
+    setIsDownloading(true);
+    try {
+      // Loaded on demand so the PDF renderer only runs in the browser, on click.
+      const [{ pdf }, { default: ResumePDF, registerResumeFonts }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('./components/ResumePDF'),
+      ]);
+      // Inter font files are served from /public/fonts (same files the preview uses).
+      registerResumeFonts(`${window.location.origin}/fonts`);
+      const blob = await pdf(
+        <ResumePDF
+          personalInfo={personalInfo}
+          profileSummary={profileSummary}
+          education={education}
+          experience={experience}
+          skills={skills}
+          certifications={certifications}
+          projects={projects}
+        />
+      ).toBlob();
+      saveAs(blob, `${personalInfo.name || 'Resume'}.pdf`);
+    } catch (err) {
+      console.error('PDF generation failed:', err);
+      alert('Could not generate the PDF. See the console for details.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -316,13 +319,12 @@ export default function Home() {
                   }}
                 >
                   <div 
-                    ref={resumeRef}
                     id="resume-preview" 
                     className="bg-white shadow-xl"
                     style={{
                       width: '210mm',
                       minHeight: '297mm',
-                      padding: '20mm',
+                      padding: '11mm 12mm',
                       boxSizing: 'border-box',
                     }}
                   >

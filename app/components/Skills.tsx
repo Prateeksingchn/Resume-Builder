@@ -199,14 +199,23 @@ export default function SkillsSection({ skills, onChange }: SkillsSectionProps) 
   );
 }
 
-const CategorySelect = ({ 
-  selectedCategory, 
-  onSelect, 
-  customCategory, 
-  onCustomChange, 
+interface CategorySelectProps {
+  selectedCategory: string;
+  onSelect: (value: string) => void;
+  customCategory: string;
+  onCustomChange: (value: string) => void;
+  showCustomCategory: boolean;
+  categories: { name: string; color: string }[];
+}
+
+const CategorySelect = ({
+  selectedCategory,
+  onSelect,
+  customCategory,
+  onCustomChange,
   showCustomCategory,
   categories  // Add this prop
-}) => {
+}: CategorySelectProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
