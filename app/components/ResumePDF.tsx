@@ -1,5 +1,6 @@
 import React from 'react';
 import { Document, Page, View, Text, Link, StyleSheet, Font } from '@react-pdf/renderer';
+import type { Achievement, ExperienceEntry } from '../lib/resume';
 
 /*
  * PDF version of the resume. Values come from section 5.1 ("Reference CSS") of
@@ -17,7 +18,7 @@ import { Document, Page, View, Text, Link, StyleSheet, Font } from '@react-pdf/r
 let fontsRegisteredFrom: string | null = null;
 
 /**
- * Registers Inter from `/public/fonts` (same files the on-screen preview uses).
+ * Registers Inter from `/public/fonts`. Used by both the live preview and the download.
  * `baseUrl` is e.g. `${window.location.origin}/fonts`, or a filesystem dir in scripts.
  */
 export function registerResumeFonts(baseUrl: string) {
@@ -52,15 +53,16 @@ export interface ResumePDFProps {
   };
   profileSummary: string;
   education: any[];
-  experience: any[];
+  experience: ExperienceEntry[];
   skills: any[];
   certifications: any[];
   projects: any[];
+  achievements: Achievement[];
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Same "YYYY-MM" -> "Mon YYYY" formatting as the on-screen preview.
+// "YYYY-MM" -> "Mon YYYY".
 const formatDate = (date?: string) => {
   if (!date) return '';
   const [year, month] = date.split('-');
@@ -103,6 +105,8 @@ const GAP = {
   eduSub: 1.9, // .edu-sub margin-top
   afterRoleOrStack: 2.1, // .job-role-row / .stack-line margin-bottom, before bullets
   bullet: 2.5, // ul.bullets li margin-bottom (also wins over .achievements li 2.1pt by specificity)
+  subproject: 5.4, // .subproject margin-top (beats the 2.1 / 2.5 bottom margins before it)
+  afterSubproject: 1.9, // .subproject margin-bottom, before its bullets
 };
 
 const styles = StyleSheet.create({
@@ -151,6 +155,8 @@ const styles = StyleSheet.create({
 
   jobTitleRow: { fontWeight: 700, fontSize: 8.3, lineHeight: LH },
   jobRoleRow: { fontStyle: 'italic', fontSize: 7.9, lineHeight: LH },
+  // .subproject. Inter 600 is not bundled; react-pdf (like a browser) falls back to 700.
+  subproject: { fontWeight: 600, fontSize: 8, lineHeight: LH },
   projTitleRow: { fontWeight: 700, fontSize: 8.2, lineHeight: LH },
   stackLine: { fontStyle: 'italic', fontSize: 7.5, color: '#333333', lineHeight: LH },
   eduRow: { fontWeight: 700, fontSize: 8.2, lineHeight: LH },
@@ -198,9 +204,10 @@ export default function ResumePDF({
   skills,
   certifications,
   projects,
+  achievements,
 }: ResumePDFProps) {
-  // Contact line: "email | phone | location | LinkedIn | GitHub | Portfolio" (5.2 template order,
-  // with this app's location field after phone).
+  // Contact line: "email | phone | location | LinkedIn | GitHub | Portfolio | Twitter" (5.2
+  // template order, with this app's location after phone and Twitter appended at the end).
   const contactParts: React.ReactNode[] = [];
   if (personalInfo.email) contactParts.push(personalInfo.email);
   if (personalInfo.phone) contactParts.push(personalInfo.phone);
@@ -209,6 +216,7 @@ export default function ResumePDF({
     { label: 'LinkedIn', url: personalInfo.linkedin },
     { label: 'GitHub', url: personalInfo.github },
     { label: 'Portfolio', url: personalInfo.portfolio },
+    { label: 'Twitter', url: personalInfo.twitter },
   ]
     .filter((s) => s.url)
     .forEach((s) =>
@@ -219,7 +227,10 @@ export default function ResumePDF({
       )
     );
 
-  // Group skills by category, preserving first-seen order (same as the preview).
+  // An achievement without a title (e.g. just added, not filled in yet) has nothing to show.
+  const shownAchievements = achievements.filter((a) => a.title.trim());
+
+  // Group skills by category, preserving first-seen order.
   const skillGroups: Record<string, any[]> = {};
   skills.forEach((s) => {
     (skillGroups[s.category] = skillGroups[s.category] || []).push(s);
@@ -252,25 +263,52 @@ export default function ResumePDF({
           </View>
         )}
 
-        {/* Experience: .job-title-row (Company – Location | Start – End), .job-role-row (title), bullets */}
+        {/* Experience: .job-title-row (Company – Location | Start – End), .job-role-row (title),
+            the entry's own bullets, then each sub-project: .subproject heading + its bullets. */}
         {experience.length > 0 && (
           <View>
             <SectionHeading>Experience</SectionHeading>
-            {experience.map((exp, i) => (
-              <View key={exp.id}>
-                <View wrap={false} style={{ marginTop: firstGap(GAP.jobTitle, i) }}>
-                  <View style={styles.rowBetween}>
-                    <Text style={[styles.jobTitleRow, styles.rowLeft]}>{joinDash(exp.company, exp.location)}</Text>
-                    <Text style={styles.jobTitleRow}>{range(exp.startDate, exp.endDate ? formatDate(exp.endDate) : 'Present')}</Text>
+            {experience.map((exp, i) => {
+              const ownBullets = lines(exp.description);
+              // Skip sub-projects with neither a name nor a bullet (e.g. just added, still empty).
+              const subProjects = (exp.subProjects || []).filter(
+                (s) => s.name.trim() || lines(s.description).length > 0
+              );
+              // Gap above the next bullet-only block: after the header, or after a previous bullet.
+              let somethingAbove = ownBullets.length > 0;
+              const afterHeader = exp.position ? GAP.afterRoleOrStack : 0;
+              return (
+                <View key={exp.id}>
+                  <View wrap={false} style={{ marginTop: firstGap(GAP.jobTitle, i) }}>
+                    <View style={styles.rowBetween}>
+                      <Text style={[styles.jobTitleRow, styles.rowLeft]}>{joinDash(exp.company, exp.location)}</Text>
+                      <Text style={styles.jobTitleRow}>{range(exp.startDate, exp.endDate ? formatDate(exp.endDate) : 'Present')}</Text>
+                    </View>
+                    {!!exp.position && <Text style={styles.jobRoleRow}>{exp.position}</Text>}
                   </View>
-                  {!!exp.position && <Text style={styles.jobRoleRow}>{exp.position}</Text>}
+                  <Bullets items={ownBullets} firstGap={afterHeader} />
+                  {subProjects.map((sub) => {
+                    const name = sub.name.trim();
+                    const gapAbove = somethingAbove ? GAP.bullet : afterHeader;
+                    somethingAbove = true;
+                    return (
+                      <View key={sub.id}>
+                        {!!name && (
+                          // Keep the heading on the same page as (at least) its first bullet.
+                          <View style={{ marginTop: GAP.subproject }} minPresenceAhead={20}>
+                            <Text style={styles.subproject}>{name}</Text>
+                          </View>
+                        )}
+                        <Bullets
+                          items={lines(sub.description)}
+                          firstGap={name ? GAP.afterSubproject : gapAbove}
+                        />
+                      </View>
+                    );
+                  })}
                 </View>
-                <Bullets
-                  items={lines(exp.description)}
-                  firstGap={exp.position ? GAP.afterRoleOrStack : 0}
-                />
-              </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -361,7 +399,7 @@ export default function ResumePDF({
           </View>
         )}
 
-        {/* Certifications: as the spec's achievements list (ul.bullets.achievements) */}
+        {/* Certifications: plain ul.bullets, one line per certification */}
         {certifications.length > 0 && (
           <View>
             <SectionHeading>Certifications</SectionHeading>
@@ -381,6 +419,34 @@ export default function ResumePDF({
                     {title}
                     {cert.issuer ? ` ${EN_DASH} ${cert.issuer}` : ''}
                     {date ? ` (${date})` : ''}
+                  </>
+                );
+              })}
+            />
+          </View>
+        )}
+
+        {/* Achievements: the spec's ul.bullets.achievements ("Title – Issuer (Mon YYYY): details") */}
+        {shownAchievements.length > 0 && (
+          <View>
+            <SectionHeading>Achievements</SectionHeading>
+            <Bullets
+              firstGap={0}
+              items={shownAchievements.map((ach) => {
+                const title = ach.url ? (
+                  <Link src={ach.url} style={styles.link}>
+                    {ach.title}
+                  </Link>
+                ) : (
+                  ach.title
+                );
+                const date = formatDate(ach.date);
+                return (
+                  <>
+                    {title}
+                    {ach.issuer ? ` ${EN_DASH} ${ach.issuer}` : ''}
+                    {date ? ` (${date})` : ''}
+                    {ach.details ? `: ${ach.details}` : ''}
                   </>
                 );
               })}

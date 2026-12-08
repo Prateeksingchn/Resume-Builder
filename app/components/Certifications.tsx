@@ -47,7 +47,7 @@ export default function CertificationsSection({ certifications, onChange }: Cert
       {/* Section Header */}
       <div className="border-b pb-4 mb-6">
         <h2 className="text-lg font-semibold text-gray-900">Certifications</h2>
-        <p className="text-sm text-gray-500 mt-1">Add your professional certifications and achievements</p>
+        <p className="text-sm text-gray-500 mt-1">Add your professional certifications (awards and rankings go under Achievements)</p>
       </div>
 
       {/* Tips Section */}

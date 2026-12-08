@@ -9,7 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@react-pdf/renderer": "^4.1.4",
+    "@react-pdf/renderer": "^4.9.2",
     "@types/node": "20.6.2",
     "@types/react": "18.2.22",
     "@types/react-datepicker": "^6.2.0",
@@ -20,6 +20,7 @@
     "file-saver": "^2.0.5",
     "lucide-react": "^0.456.0",
     "next": "^15.0.3",
+    "pdfjs-dist": "^6.5.438",
     "postcss": "8.4.30",
     "react": "18.2.0",
     "react-datepicker": "^7.5.0",

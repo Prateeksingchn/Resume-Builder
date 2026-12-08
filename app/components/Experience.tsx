@@ -1,21 +1,12 @@
 'use client';
 
 import React from 'react';
-import { MdAdd, MdDelete, MdBusinessCenter, MdInfo } from 'react-icons/md';
-
-interface Experience {
-  id: string;
-  company: string;
-  position: string;
-  location: string;
-  startDate: string;
-  endDate: string;
-  description: string;
-}
+import { MdAdd, MdDelete, MdBusinessCenter, MdInfo, MdFolderOpen } from 'react-icons/md';
+import { ExperienceEntry, SubProject, newId } from '../lib/resume';
 
 interface ExperienceSectionProps {
-  experience: Experience[];
-  onChange: (experience: Experience[]) => void;
+  experience: ExperienceEntry[];
+  onChange: (experience: ExperienceEntry[]) => void;
 }
 
 export default function ExperienceSection({ experience, onChange }: ExperienceSectionProps) {
@@ -23,13 +14,14 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
     onChange([
       ...experience,
       {
-        id: Date.now().toString(),
+        id: newId(),
         company: '',
         position: '',
         location: '',
         startDate: '',
         endDate: '',
         description: '',
+        subProjects: [],
       },
     ]);
   };
@@ -45,6 +37,23 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
       )
     );
   };
+
+  const setSubProjects = (expId: string, update: (subs: SubProject[]) => SubProject[]) => {
+    onChange(
+      experience.map((exp) =>
+        exp.id === expId ? { ...exp, subProjects: update(exp.subProjects || []) } : exp
+      )
+    );
+  };
+
+  const addSubProject = (expId: string) =>
+    setSubProjects(expId, (subs) => [...subs, { id: newId(), name: '', description: '' }]);
+
+  const removeSubProject = (expId: string, subId: string) =>
+    setSubProjects(expId, (subs) => subs.filter((s) => s.id !== subId));
+
+  const updateSubProject = (expId: string, subId: string, field: 'name' | 'description', value: string) =>
+    setSubProjects(expId, (subs) => subs.map((s) => (s.id === subId ? { ...s, [field]: value } : s)));
 
   return (
     <div>
@@ -179,7 +188,12 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
             {/* Description */}
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">
-                Description <span className="text-red-500">*</span>
+                Description{' '}
+                {exp.subProjects?.length ? (
+                  <span className="text-gray-400 text-xs">(optional with sub-projects)</span>
+                ) : (
+                  <span className="text-red-500">*</span>
+                )}
               </label>
               <textarea
                 value={exp.description}
@@ -194,6 +208,74 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
               <p className="text-xs text-gray-500 mt-1">
                 Use bullet points (•) to list your achievements and responsibilities
               </p>
+            </div>
+
+            {/* Sub-projects (optional) */}
+            <div className="space-y-3 border-t border-gray-100 pt-5">
+              <div>
+                <h4 className="text-sm font-medium text-gray-700">
+                  Sub-projects <span className="text-gray-400 text-xs font-normal">(optional)</span>
+                </h4>
+                <p className="text-xs text-gray-500 mt-1">
+                  Worked on several distinct projects in this role? Give each one a name and its own
+                  bullets. They appear on the resume below the bullets above.
+                </p>
+              </div>
+
+              {(exp.subProjects || []).map((sub, subIndex) => (
+                <div key={sub.id} className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                      <MdFolderOpen className="w-4 h-4 text-blue-600" />
+                      Sub-project #{subIndex + 1}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeSubProject(exp.id, sub.id)}
+                      aria-label={`Remove sub-project ${subIndex + 1}`}
+                      className="text-gray-400 hover:text-red-500 transition-colors p-1.5 hover:bg-red-50 rounded-lg"
+                    >
+                      <MdDelete className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor={`sub-name-${sub.id}`} className="block text-sm font-medium text-gray-700">
+                      Sub-project Name
+                    </label>
+                    <input
+                      id={`sub-name-${sub.id}`}
+                      type="text"
+                      value={sub.name}
+                      onChange={(e) => updateSubProject(exp.id, sub.id, 'name', e.target.value)}
+                      placeholder="Payments Platform (Backend)"
+                      className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor={`sub-desc-${sub.id}`} className="block text-sm font-medium text-gray-700">
+                      Bullets
+                    </label>
+                    <textarea
+                      id={`sub-desc-${sub.id}`}
+                      value={sub.description}
+                      onChange={(e) => updateSubProject(exp.id, sub.id, 'description', e.target.value)}
+                      placeholder={'Rebuilt the checkout service, cutting p95 latency by 45%\nAdded contract tests across 12 services'}
+                      rows={3}
+                      className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200 font-mono text-sm"
+                    />
+                    <p className="text-xs text-gray-500">One bullet per line.</p>
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => addSubProject(exp.id)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-blue-600 border border-dashed border-blue-300 rounded-lg hover:bg-blue-50 transition-colors"
+              >
+                <MdAdd className="w-4 h-4" />
+                Add Sub-project
+              </button>
             </div>
           </div>
         ))}

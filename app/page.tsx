@@ -1,16 +1,33 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import PersonalInfo from './components/PersonalInfo';
 import ProfileSummary from './components/ProfileSummary';
 import EducationSection from './components/Education';
 import ExperienceSection from './components/Experience';
 import SkillsSection from './components/Skills';
 import CertificationsSection from './components/Certifications';
+import AchievementsSection from './components/Achievements';
 import ProjectsSection from './components/Projects';
-import ResumePreview from './components/ResumePreview';
-import { HiChevronRight, HiDownload, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck } from 'react-icons/hi';
+import type { ResumePDFProps } from './components/ResumePDF';
+import { Achievement, ExperienceEntry, normalizeAchievements, normalizeExperience } from './lib/resume';
+import { HiChevronRight, HiDownload, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar } from 'react-icons/hi';
 import { saveAs } from 'file-saver';
+
+// The live preview is the real PDF, drawn with pdf.js; both only work in the browser.
+const ResumeViewer = dynamic(() => import('./components/ResumeViewer'), {
+  ssr: false,
+  loading: () => <PreviewPlaceholder />,
+});
+
+function PreviewPlaceholder() {
+  return (
+    <div className="h-full flex items-center justify-center text-sm text-gray-500">
+      Loading preview…
+    </div>
+  );
+}
 
 // Navigation items with icons
 const navigationItems = [
@@ -21,6 +38,7 @@ const navigationItems = [
   { id: 'projects', name: 'Projects', icon: HiCollection },
   { id: 'skills', name: 'Skills', icon: HiCode },
   { id: 'certifications', name: 'Certifications', icon: HiBadgeCheck },
+  { id: 'achievements', name: 'Achievements', icon: HiStar },
 ];
 
 export default function Home() {
@@ -37,10 +55,11 @@ export default function Home() {
   });
   const [profileSummary, setProfileSummary] = useState<string>('');
   const [education, setEducation] = useState<any[]>([]);
-  const [experience, setExperience] = useState<any[]>([]);
+  const [experience, setExperience] = useState<ExperienceEntry[]>([]);
   const [skills, setSkills] = useState<any[]>([]);
   const [certifications, setCertifications] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
 
   const [activeSection, setActiveSection] = useState('personal');
   const [isDownloading, setIsDownloading] = useState(false);
@@ -63,14 +82,21 @@ export default function Home() {
     if (ps !== undefined) setProfileSummary(ps);
     const ed = load('education');
     if (ed !== undefined) setEducation(ed);
+    // Older saves have a flat description only; normalizeExperience keeps it as the entry's
+    // own bullets and adds an empty subProjects list (see app/lib/resume.ts).
     const ex = load('experience');
-    if (ex !== undefined) setExperience(ex);
+    if (ex !== undefined) setExperience(normalizeExperience(ex));
     const sk = load('skills');
     if (sk !== undefined) setSkills(sk);
     const ce = load('certifications');
     if (ce !== undefined) setCertifications(ce);
     const pr = load('projects');
     if (pr !== undefined) setProjects(pr);
+    const ac = load('achievements');
+    if (ac !== undefined) setAchievements(normalizeAchievements(ac));
+    // "resumeData" was a duplicate of the keys above, written by the old HTML preview
+    // (ResumePreview.tsx, removed). The per-key values were always the source of truth.
+    localStorage.removeItem('resumeData');
     setHydrated(true);
   }, []);
 
@@ -85,7 +111,15 @@ export default function Home() {
     localStorage.setItem('skills', JSON.stringify(skills));
     localStorage.setItem('certifications', JSON.stringify(certifications));
     localStorage.setItem('projects', JSON.stringify(projects));
-  }, [hydrated, personalInfo, profileSummary, education, experience, skills, certifications, projects]);
+    localStorage.setItem('achievements', JSON.stringify(achievements));
+  }, [hydrated, personalInfo, profileSummary, education, experience, skills, certifications, projects, achievements]);
+
+  // Everything the PDF needs. Memoized so the preview only rebuilds when content changes
+  // (not when, say, the active form section changes).
+  const resumeData: ResumePDFProps = useMemo(
+    () => ({ personalInfo, profileSummary, education, experience, skills, certifications, projects, achievements }),
+    [personalInfo, profileSummary, education, experience, skills, certifications, projects, achievements]
+  );
 
   // Calculate progress
   const calculateProgress = () => {
@@ -96,7 +130,8 @@ export default function Home() {
       experience: experience.length > 0,
       skills: skills.length > 0,
       projects: projects.length > 0,
-      certifications: certifications.length > 0
+      certifications: certifications.length > 0,
+      achievements: achievements.length > 0,
     };
     
     const completedSections = Object.values(sections).filter(Boolean).length;
@@ -114,19 +149,9 @@ export default function Home() {
         import('@react-pdf/renderer'),
         import('./components/ResumePDF'),
       ]);
-      // Inter font files are served from /public/fonts (same files the preview uses).
+      // Inter font files are served from /public/fonts (same registration as the live preview).
       registerResumeFonts(`${window.location.origin}/fonts`);
-      const blob = await pdf(
-        <ResumePDF
-          personalInfo={personalInfo}
-          profileSummary={profileSummary}
-          education={education}
-          experience={experience}
-          skills={skills}
-          certifications={certifications}
-          projects={projects}
-        />
-      ).toBlob();
+      const blob = await pdf(<ResumePDF {...resumeData} />).toBlob();
       saveAs(blob, `${personalInfo.name || 'Resume'}.pdf`);
     } catch (err) {
       console.error('PDF generation failed:', err);
@@ -284,62 +309,27 @@ export default function Home() {
                     <CertificationsSection certifications={certifications} onChange={setCertifications} />
                   </div>
                 )}
+
+                {activeSection === 'achievements' && (
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-200 transition-all duration-200 p-6">
+                    <AchievementsSection achievements={achievements} onChange={setAchievements} />
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Right Section - Preview */}
-          <div className="col-span-5">
-            <div className="sticky top-24">
-              <div className="bg-gray-100 rounded-lg p-4">
-                {/* Download Button */}
-                <button
-                  onClick={handleDownloadPDF}
-                  disabled={isDownloading}
-                  className="w-full mb-4 py-2 px-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {isDownloading ? (
-                    'Generating PDF...'
-                  ) : (
-                    <>
-                      <HiDownload className="w-5 h-5" />
-                      Download PDF
-                    </>
-                  )}
-                </button>
-
-                {/* Resume Preview */}
-                <div 
-                  className="resume-container"
-                  style={{
-                    transform: 'scale(0.7)',
-                    transformOrigin: 'top left',
-                    width: '210mm',
-                    marginLeft: '50px'
-                  }}
-                >
-                  <div 
-                    id="resume-preview" 
-                    className="bg-white shadow-xl"
-                    style={{
-                      width: '210mm',
-                      minHeight: '297mm',
-                      padding: '11mm 12mm',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <ResumePreview
-                      personalInfo={personalInfo}
-                      profileSummary={profileSummary}
-                      education={education}
-                      experience={experience}
-                      skills={skills}
-                      certifications={certifications}
-                      projects={projects}
-                    />
-                  </div>
-                </div>
-              </div>
+          <div className="col-span-5 min-w-0">
+            {/* Fills the viewport below the sticky header (top-24 = 6rem, plus 1.5rem bottom
+                gap); the preview fits the page to the panel width, so nothing overflows. Its
+                toolbar's Download button calls the same handler as the header button. */}
+            <div className="sticky top-24 [&:has(.preview-overlay)]:z-[100] h-[calc(100vh-7.5rem)] min-h-[28rem] bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+              {hydrated ? (
+                <ResumeViewer data={resumeData} onDownload={handleDownloadPDF} downloading={isDownloading} />
+              ) : (
+                <PreviewPlaceholder />
+              )}
             </div>
           </div>
         </div>
