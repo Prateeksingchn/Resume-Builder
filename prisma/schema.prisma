@@ -28,7 +28,12 @@ model User {
   accounts Account[]
   sessions Session[]
   apiKeys  UserApiKey[]
-  resumes  Resume[]
+  resumes  Resume[]     @relation("UserResumes")
+
+  /// The resume the builder opens: the one the user last opened. Null when they have none
+  /// (or it was deleted); the server then falls back to their most recently updated resume.
+  activeResumeId String? @unique @map("active_resume_id")
+  activeResume   Resume? @relation("ActiveResume", fields: [activeResumeId], references: [id], onDelete: SetNull)
 
   @@map("users")
 }
@@ -125,16 +130,21 @@ model UserApiKey {
   @@map("user_api_keys")
 }
 
-// ─── Resume storage (not used yet: localStorage is still the source of truth) ─
+// ─── Resume storage ──────────────────────────────────────────────────────────
+// The source of truth for signed-in users. localStorage is still written as a local mirror.
 
 model Resume {
   id            String @id @default(cuid())
   userId        String @map("user_id")
-  title         String @default("Untitled resume")
-  /// Current content: the same JSON shape the builder keeps in localStorage today.
+  name          String @default("Untitled resume")
+  /// Current content: the same JSON shape the builder keeps in localStorage
+  /// (ResumeDocument in app/lib/resumeDocument.ts).
   data          Json
   /// Shape version of `data`, for migrating stored resumes when the format changes.
   schemaVersion Int    @default(1) @map("schema_version")
+  /// Bumped on every save of `data`. A save names the revision it was based on and is refused
+  /// (409) when that is no longer current, so one tab never silently overwrites another's edits.
+  revision      Int    @default(0)
   /// Highest ResumeVersion.version written for this resume; the next snapshot uses +1.
   latestVersion Int    @default(0) @map("latest_version")
 
@@ -143,8 +153,10 @@ model Resume {
   /// Soft delete, so history survives an accidental delete.
   deletedAt DateTime? @map("deleted_at")
 
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  versions ResumeVersion[]
+  user      User            @relation("UserResumes", fields: [userId], references: [id], onDelete: Cascade)
+  /// The user this is the active resume of, if any (User.activeResumeId).
+  activeFor User?           @relation("ActiveResume")
+  versions  ResumeVersion[]
 
   @@index([userId, updatedAt(sort: Desc)])
   @@map("resumes")

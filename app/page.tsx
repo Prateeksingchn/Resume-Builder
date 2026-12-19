@@ -28,6 +28,9 @@ import { HiChevronRight, HiDownload, HiOutlineDocumentDuplicate, HiUser, HiDocum
 import { saveAs } from 'file-saver';
 import { makeSampleResume } from './lib/sampleResume';
 import ConfirmDialog from './components/ui/ConfirmDialog';
+import { LoadPanel, RecoveryDialog, SaveIndicator, SaveProblemBanner } from './components/ResumeSync';
+import { useResumeSync } from './lib/useResumeSync';
+import type { ResumeDocument } from './lib/resumeDocument';
 
 // The live preview is the real PDF, drawn with pdf.js; both only work in the browser.
 const ResumeViewer = dynamic(() => import('./components/ResumeViewer'), {
@@ -130,6 +133,24 @@ export default function Home() {
     [personalInfo, profileSummary, education, experience, skills, certifications, projects, achievements]
   );
 
+  // ---- Database storage (source of truth for the signed-in user) ----------------------
+  // useResumeSync loads the active resume from the database into the sections below and
+  // autosaves edits back. The localStorage code above still runs unchanged: it now mirrors
+  // whatever the database copy shows. Editing waits for the database load (`ready`), so a
+  // resume that hasn't loaded can never be shown, edited or saved over the stored one.
+  const applyDocument = useCallback((d: ResumeDocument) => {
+    setPersonalInfo(d.personalInfo);
+    setProfileSummary(d.profileSummary);
+    setEducation(d.education);
+    setExperience(d.experience);
+    setSkills(d.skills);
+    setCertifications(d.certifications);
+    setProjects(d.projects);
+    setAchievements(d.achievements);
+  }, []);
+  const sync = useResumeSync({ doc: resumeData, apply: applyDocument });
+  const ready = hydrated && sync.phase.phase === 'ready';
+
   // Calculate progress. A section counts once it has something that prints: a just-added,
   // still-blank entry does not count (the PDF skips it too).
   const calculateProgress = () => {
@@ -206,16 +227,17 @@ export default function Home() {
           <button
             type="button"
             onClick={requestSample}
-            disabled={!hydrated}
+            disabled={!ready}
             className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50"
           >
             <HiOutlineDocumentDuplicate className="w-4 h-4" aria-hidden="true" />
             Load example resume
           </button>
+          <SaveIndicator phase={sync.phase} status={sync.status} resumeName={sync.resumeName} />
           <button 
             id="download-btn"
             onClick={handleDownloadPDF}
-            disabled={isDownloading}
+            disabled={isDownloading || !ready}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors duration-200 ${
               isDownloading ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'
             } text-white font-semibold shadow-md`}
@@ -240,6 +262,24 @@ export default function Home() {
         </div>
       </div>
 
+      <SaveProblemBanner
+        status={sync.status}
+        onKeepMine={sync.keepMine}
+        onTakeTheirs={sync.takeTheirs}
+        onSaveAsNew={sync.saveAsNew}
+        onRetry={sync.retrySave}
+      />
+
+      {sync.phase.phase === 'recovery' && (
+        <RecoveryDialog
+          recovery={sync.phase.recovery}
+          busy={sync.recoveryBusy}
+          error={sync.recoveryError}
+          onRestore={sync.restoreRecovered}
+          onDiscard={sync.discardRecovered}
+        />
+      )}
+
       <ConfirmDialog
         open={confirmSampleOpen}
         title="Replace your resume with the example?"
@@ -256,6 +296,9 @@ export default function Home() {
       </ConfirmDialog>
 
       {/* Main Content */}
+      {!ready ? (
+        <LoadPanel phase={sync.phase} onRetry={sync.reload} />
+      ) : (
       <div className="max-w-8xl mx-auto px-4 sm:px-6 lg:px-4 py-8">
         <div className="grid grid-cols-12 gap-4">
           {/* Left Sidebar */}
@@ -407,6 +450,7 @@ export default function Home() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
