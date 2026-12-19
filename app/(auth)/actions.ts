@@ -70,8 +70,14 @@ export async function login(formData: FormData): Promise<AuthFormState> {
 }
 
 export async function signup(formData: FormData): Promise<AuthFormState> {
+  // The form asks for first and last name separately; they are stored together in User.name,
+  // the field Auth.js already puts on the session. signupSchema still validates the result.
+  const fullName = [formData.get('firstName'), formData.get('lastName')]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
   const parsed = signupSchema.safeParse({
-    name: formData.get('name') ?? undefined,
+    name: fullName || undefined,
     email: formData.get('email'),
     password: formData.get('password'),
   });
