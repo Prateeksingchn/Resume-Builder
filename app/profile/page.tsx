@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { HiArrowLeft, HiDocumentText, HiLogout } from 'react-icons/hi';
+import { HiArrowLeft, HiLogout } from 'react-icons/hi';
 import { auth } from '../../auth';
 import { prisma } from '../lib/db';
 import { logout } from '../(auth)/actions';
 import ApiKeys from '../components/ApiKeys';
+import ResumeList from '../components/ResumeList';
+import { listResumes } from '../lib/resumeStore';
 
 export const metadata: Metadata = { title: 'Profile · Resume Builder' };
+// The resume list must be read fresh on every visit (it changes in the builder).
+export const dynamic = 'force-dynamic';
 
 const card = 'bg-white rounded-xl shadow-sm border border-gray-200 p-6';
 
@@ -29,10 +33,13 @@ export default async function ProfilePage() {
 
   // Read from the database rather than the JWT: the token has no creation date, and its name
   // may be older than the stored one.
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { name: true, email: true, createdAt: true },
-  });
+  const [user, resumes] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { name: true, email: true, createdAt: true },
+    }),
+    listResumes(session.user.id),
+  ]);
   const name = user?.name ?? session.user.name;
   const email = user?.email ?? session.user.email;
 
@@ -91,23 +98,9 @@ export default async function ProfilePage() {
           <ApiKeys />
         </section>
 
-        {/* Resumes still live in this browser's localStorage. When they move to the database
-            (the Resume / ResumeVersion tables), list them here. */}
         <section aria-labelledby="history-heading" className={card}>
           <SectionTitle id="history-heading" title="Resume history" description="Resumes saved to your account" />
-          <div className="flex flex-col items-center text-center border border-dashed border-gray-300 rounded-lg px-6 py-10">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 text-gray-500">
-              <HiDocumentText className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="mt-3 font-medium text-gray-900">No saved resumes yet</p>
-            <p className="mt-1 max-w-sm text-sm text-gray-500">
-              Your resume is kept in this browser for now. Saved versions will appear here once
-              resumes are stored with your account.
-            </p>
-            <Link href="/" className="mt-4 text-sm font-medium text-blue-600 hover:underline">
-              Open the builder
-            </Link>
-          </div>
+          <ResumeList initialResumes={resumes} />
         </section>
       </main>
     </div>
