@@ -63,7 +63,7 @@ function ResultMessage({ result }: { result: ValidationResult }) {
   );
 }
 
-export default function Settings() {
+export default function ApiKeys() {
   const [keys, setKeys] = useState<StoredKeys>({});
   const [hydrated, setHydrated] = useState(false);
 
@@ -175,8 +175,8 @@ export default function Settings() {
   return (
     <div>
       <div className="border-b pb-4 mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">Settings</h2>
-        <p className="text-sm text-gray-500 mt-1">AI provider API keys, for AI features that use your own account</p>
+        <h2 className="text-lg font-semibold text-gray-900">AI provider keys</h2>
+        <p className="text-sm text-gray-500 mt-1">For AI features that use your own account</p>
       </div>
 
       {/* Where keys live */}

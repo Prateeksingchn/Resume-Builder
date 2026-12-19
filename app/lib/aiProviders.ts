@@ -1,9 +1,9 @@
 /**
  * Registry of AI providers a user can add their own API key for.
  *
- * Plain data, shared by the browser (format check, Settings UI) and the stateless validation
+ * Plain data, shared by the browser (format check, API keys UI on the Profile page) and the stateless validation
  * route (app/api/validate-key/route.ts). Adding a provider means adding one entry to
- * AI_PROVIDERS: the format check, the Settings UI and the validation route all read from it
+ * AI_PROVIDERS: the format check, the API keys UI and the validation route all read from it
  * and contain no per-provider logic.
  *
  * Nothing here touches storage; keys are only ever passed in as arguments.
