@@ -10,6 +10,7 @@ import SkillsSection from './components/Skills';
 import CertificationsSection from './components/Certifications';
 import AchievementsSection from './components/Achievements';
 import ProjectsSection from './components/Projects';
+import Settings from './components/Settings';
 import type { ResumePDFProps } from './components/ResumePDF';
 import {
   Achievement,
@@ -22,7 +23,7 @@ import {
   normalizePersonalInfo,
   type PersonalInfoData,
 } from './lib/resume';
-import { HiChevronRight, HiDownload, HiOutlineDocumentDuplicate, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar } from 'react-icons/hi';
+import { HiChevronRight, HiDownload, HiOutlineDocumentDuplicate, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar, HiCog } from 'react-icons/hi';
 import { saveAs } from 'file-saver';
 import { makeSampleResume } from './lib/sampleResume';
 import ConfirmDialog from './components/ui/ConfirmDialog';
@@ -54,6 +55,11 @@ const navigationItems = [
   { id: 'certifications', name: 'Certifications', icon: HiBadgeCheck },
   { id: 'achievements', name: 'Achievements', icon: HiStar },
 ];
+
+// App settings (AI provider keys), listed below the resume sections. Not part of the resume:
+// it has no progress weight and stores its data under its own localStorage key.
+const settingsNavItem = { id: 'settings', name: 'Settings', icon: HiCog };
+const allNavItems = [...navigationItems, settingsNavItem];
 
 export default function Home() {
   const [personalInfo, setPersonalInfo] = useState<PersonalInfoData>(emptyPersonalInfo);
@@ -276,11 +282,12 @@ export default function Home() {
                   
                   {/* Navigation Items */}
                   <div className="space-y-1">
-                    {navigationItems.map((item) => {
+                    {allNavItems.map((item) => {
                       const Icon = item.icon;
                       return (
+                        <React.Fragment key={item.id}>
+                        {item === settingsNavItem && <div className="border-t border-gray-100 !my-3" aria-hidden="true" />}
                         <a
-                          key={item.id}
                           href={`#${item.id}`}
                           className={`flex items-center gap-3 p-3 rounded-lg text-sm font-medium transition-all duration-200 ${
                             activeSection === item.id 
@@ -301,6 +308,7 @@ export default function Home() {
                             className={`ml-auto ${activeSection === item.id ? 'text-blue-600' : 'text-gray-300'}`}
                           />
                         </a>
+                        </React.Fragment>
                       );
                     })}
                   </div>
@@ -314,10 +322,12 @@ export default function Home() {
             <div className="space-y-6">
               {/* Breadcrumb */}
               <div className="flex items-center gap-2 text-sm text-gray-600 bg-white p-4 rounded-lg border border-gray-200">
-                <span className="font-medium text-gray-900">Resume Details</span>
+                <span className="font-medium text-gray-900">
+                  {activeSection === settingsNavItem.id ? 'App' : 'Resume Details'}
+                </span>
                 <HiChevronRight className="text-gray-400" />
                 <span className="text-blue-600 font-medium">
-                  {navigationItems.find((item) => item.id === activeSection)?.name ?? activeSection}
+                  {allNavItems.find((item) => item.id === activeSection)?.name ?? activeSection}
                 </span>
               </div>
 
@@ -368,6 +378,12 @@ export default function Home() {
                 {activeSection === 'achievements' && (
                   <div className="bg-white rounded-xl shadow-sm border border-gray-200 transition-all duration-200 p-6">
                     <AchievementsSection achievements={achievements} onChange={setAchievements} />
+                  </div>
+                )}
+
+                {activeSection === settingsNavItem.id && (
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-200 transition-all duration-200 p-6">
+                    <Settings />
                   </div>
                 )}
               </div>
