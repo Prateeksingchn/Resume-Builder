@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
-import { MdAdd, MdDelete, MdInfo, MdEmojiEvents, MdLink } from 'react-icons/md';
+import { MdAdd, MdInfo, MdEmojiEvents, MdLink } from 'react-icons/md';
 import { Achievement, newId } from '../lib/resume';
+import MonthInput from './ui/MonthInput';
+import ConfirmDeleteButton from './ui/ConfirmDeleteButton';
 
 interface AchievementsSectionProps {
   achievements: Achievement[];
@@ -66,13 +68,10 @@ export default function AchievementsSection({ achievements, onChange }: Achievem
                 </div>
                 <h3 className="font-medium text-gray-900">Achievement #{index + 1}</h3>
               </div>
-              <button
-                onClick={() => removeAchievement(ach.id)}
-                aria-label={`Remove achievement ${index + 1}`}
-                className="text-gray-400 hover:text-red-500 transition-colors p-2 hover:bg-red-50 rounded-lg group"
-              >
-                <MdDelete className="w-5 h-5" />
-              </button>
+              <ConfirmDeleteButton
+                itemLabel={ach.title.trim() || `Achievement #${index + 1}`}
+                onConfirm={() => removeAchievement(ach.id)}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -111,11 +110,10 @@ export default function AchievementsSection({ achievements, onChange }: Achievem
                 <label htmlFor={`ach-date-${ach.id}`} className="block text-sm font-medium text-gray-700">
                   Date <span className="text-gray-400 text-xs">(optional)</span>
                 </label>
-                <input
+                <MonthInput
                   id={`ach-date-${ach.id}`}
-                  type="month"
                   value={ach.date}
-                  onChange={(e) => updateAchievement(ach.id, 'date', e.target.value)}
+                  onChange={(v) => updateAchievement(ach.id, 'date', v)}
                   className={inputClass}
                 />
               </div>

@@ -1,6 +1,11 @@
 import React from 'react';
 import { Document, Page, View, Text, Link, StyleSheet, Font } from '@react-pdf/renderer';
-import type { Achievement, ExperienceEntry } from '../lib/resume';
+import {
+  entryHasContent,
+  experienceHasContent,
+  type Achievement,
+  type ExperienceEntry,
+} from '../lib/resume';
 
 /*
  * PDF version of the resume. Values come from section 5.1 ("Reference CSS") of
@@ -264,7 +269,13 @@ export default function ResumePDF({
       )
     );
 
-  // An achievement without a title (e.g. just added, not filled in yet) has nothing to show.
+  // Entries that are still entirely blank (e.g. just added) print nothing, and a section with
+  // nothing to print has no heading either.
+  const shownExperience = experience.filter(experienceHasContent);
+  const shownEducation = education.filter(entryHasContent);
+  const shownProjects = projects.filter(entryHasContent);
+  const shownCertifications = certifications.filter(entryHasContent);
+  // An achievement without a title has nothing to show.
   const shownAchievements = achievements.filter((a) => a.title.trim());
 
   // Group skills by category, preserving first-seen order.
@@ -314,13 +325,13 @@ export default function ResumePDF({
     ...section(
       'experience',
       'Experience',
-      experience.flatMap((exp) => {
+      shownExperience.flatMap((exp) => {
         const ownBullets = lines(exp.description);
         // Skip sub-projects with neither a name nor a bullet (e.g. just added, still empty).
         const subProjects = (exp.subProjects || []).filter(
           (s) => s.name.trim() || lines(s.description).length > 0
         );
-        const end = exp.endDate ? formatDate(exp.endDate) : 'Present';
+        const end = exp.current ? 'Present' : formatDate(exp.endDate);
         const afterHeader = exp.position ? GAP.afterRoleOrStack : 0;
 
         const body: Block[] = bulletBlocks(exp.id, ownBullets, afterHeader);
@@ -367,7 +378,7 @@ export default function ResumePDF({
     ...section(
       'education',
       'Education',
-      education.map((edu) => ({
+      shownEducation.map((edu) => ({
         key: edu.id,
         gap: GAP.eduRow,
         node: (
@@ -401,7 +412,7 @@ export default function ResumePDF({
     ...section(
       'projects',
       'Projects',
-      projects.flatMap((proj) => {
+      shownProjects.flatMap((proj) => {
         const links: React.ReactNode[] = [];
         if (proj.url)
           links.push(
@@ -470,7 +481,7 @@ export default function ResumePDF({
       'Certifications',
       bulletBlocks(
         'cert',
-        certifications.map((cert) => {
+        shownCertifications.map((cert) => {
           const title = cert.url ? (
             <Link src={cert.url} style={styles.link}>
               {cert.name}

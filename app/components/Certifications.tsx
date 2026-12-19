@@ -1,7 +1,9 @@
 'use client';
 
 import React from 'react';
-import { MdAdd, MdDelete, MdInfo, MdVerified, MdLink } from 'react-icons/md';
+import { MdAdd, MdInfo, MdVerified, MdLink } from 'react-icons/md';
+import MonthInput from './ui/MonthInput';
+import ConfirmDeleteButton from './ui/ConfirmDeleteButton';
 
 interface Certification {
   id: string;
@@ -78,12 +80,10 @@ export default function CertificationsSection({ certifications, onChange }: Cert
                 </div>
                 <h3 className="font-medium text-gray-900">Certification #{index + 1}</h3>
               </div>
-              <button
-                onClick={() => removeCertification(cert.id)}
-                className="text-gray-400 hover:text-red-500 transition-colors p-2 hover:bg-red-50 rounded-lg group"
-              >
-                <MdDelete className="w-5 h-5" />
-              </button>
+              <ConfirmDeleteButton
+                itemLabel={cert.name.trim() || `Certification #${index + 1}`}
+                onConfirm={() => removeCertification(cert.id)}
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -120,10 +120,10 @@ export default function CertificationsSection({ certifications, onChange }: Cert
                 <label className="block text-sm font-medium text-gray-700">
                   Issue Date <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="month"
+                <MonthInput
                   value={cert.date}
-                  onChange={(e) => updateCertification(cert.id, 'date', e.target.value)}
+                  onChange={(v) => updateCertification(cert.id, 'date', v)}
+                  aria-label="Issue date"
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
                 />
               </div>

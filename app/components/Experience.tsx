@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
-import { MdAdd, MdDelete, MdBusinessCenter, MdInfo, MdFolderOpen } from 'react-icons/md';
+import { MdAdd, MdBusinessCenter, MdInfo, MdFolderOpen } from 'react-icons/md';
 import { ExperienceEntry, SubProject, newId } from '../lib/resume';
+import MonthInput from './ui/MonthInput';
+import ConfirmDeleteButton from './ui/ConfirmDeleteButton';
 
 interface ExperienceSectionProps {
   experience: ExperienceEntry[];
@@ -18,8 +20,10 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
         company: '',
         position: '',
         location: '',
+        employmentType: '',
         startDate: '',
         endDate: '',
+        current: false,
         description: '',
         subProjects: [],
       },
@@ -30,10 +34,23 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
     onChange(experience.filter((exp) => exp.id !== id));
   };
 
-  const updateExperience = (id: string, field: string, value: string) => {
+  const updateExperience = (
+    id: string,
+    field: 'company' | 'position' | 'location' | 'employmentType' | 'startDate' | 'endDate' | 'description',
+    value: string
+  ) => {
     onChange(
       experience.map((exp) =>
         exp.id === id ? { ...exp, [field]: value } : exp
+      )
+    );
+  };
+
+  // Checking "currently working here" clears the end date: the resume prints "Present" instead.
+  const setCurrent = (id: string, current: boolean) => {
+    onChange(
+      experience.map((exp) =>
+        exp.id === id ? { ...exp, current, endDate: current ? '' : exp.endDate } : exp
       )
     );
   };
@@ -91,12 +108,10 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
                 </div>
                 <h3 className="font-medium text-gray-900">Experience #{index + 1}</h3>
               </div>
-              <button
-                onClick={() => removeExperience(exp.id)}
-                className="text-gray-400 hover:text-red-500 transition-colors p-2 hover:bg-red-50 rounded-lg group"
-              >
-                <MdDelete className="w-5 h-5" />
-              </button>
+              <ConfirmDeleteButton
+                itemLabel={exp.company.trim() || `Experience #${index + 1}`}
+                onConfirm={() => removeExperience(exp.id)}
+              />
             </div>
 
             {/* Form Grid */}
@@ -149,6 +164,8 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
                   Employment Type
                 </label>
                 <select
+                  value={exp.employmentType}
+                  onChange={(e) => updateExperience(exp.id, 'employmentType', e.target.value)}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
                 >
                   <option value="">Select Type</option>
@@ -164,24 +181,39 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
                 <label className="block text-sm font-medium text-gray-700">
                   Start Date <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="month"
+                <MonthInput
                   value={exp.startDate}
-                  onChange={(e) => updateExperience(exp.id, 'startDate', e.target.value)}
+                  onChange={(v) => updateExperience(exp.id, 'startDate', v)}
+                  aria-label="Start date"
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-gray-700">
-                  End Date <span className="text-red-500">*</span>
+                  End Date {!exp.current && <span className="text-red-500">*</span>}
                 </label>
-                <input
-                  type="month"
-                  value={exp.endDate}
-                  onChange={(e) => updateExperience(exp.id, 'endDate', e.target.value)}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
-                />
+                {exp.current ? (
+                  <div className="w-full px-4 py-2.5 bg-gray-100 border border-gray-200 rounded-lg text-gray-500">
+                    Present
+                  </div>
+                ) : (
+                  <MonthInput
+                    value={exp.endDate}
+                    onChange={(v) => updateExperience(exp.id, 'endDate', v)}
+                    aria-label="End date"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                  />
+                )}
+                <label className="flex items-center gap-2 pt-1 text-sm text-gray-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={exp.current}
+                    onChange={(e) => setCurrent(exp.id, e.target.checked)}
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  I currently work here
+                </label>
               </div>
             </div>
 
@@ -198,15 +230,14 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
               <textarea
                 value={exp.description}
                 onChange={(e) => updateExperience(exp.id, 'description', e.target.value)}
-                placeholder="• Developed and maintained scalable web applications using React and Node.js
-• Improved application performance by 40% through code optimization
-• Led a team of 5 developers in delivering critical features
-• Collaborated with product managers to define technical requirements"
+                placeholder={`Developed and maintained scalable web applications using React and Node.js
+Improved application performance by 40% through code optimization
+Led a team of 5 developers in delivering critical features`}
                 rows={4}
                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200 font-mono text-sm"
               />
               <p className="text-xs text-gray-500 mt-1">
-                Use bullet points (•) to list your achievements and responsibilities
+                One achievement or responsibility per line. Don&apos;t type bullet characters (•, -, *): the resume adds the bullets.
               </p>
             </div>
 
@@ -229,14 +260,11 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
                       <MdFolderOpen className="w-4 h-4 text-blue-600" />
                       Sub-project #{subIndex + 1}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeSubProject(exp.id, sub.id)}
-                      aria-label={`Remove sub-project ${subIndex + 1}`}
-                      className="text-gray-400 hover:text-red-500 transition-colors p-1.5 hover:bg-red-50 rounded-lg"
-                    >
-                      <MdDelete className="w-4 h-4" />
-                    </button>
+                    <ConfirmDeleteButton
+                      compact
+                      itemLabel={sub.name.trim() || `Sub-project #${subIndex + 1}`}
+                      onConfirm={() => removeSubProject(exp.id, sub.id)}
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <label htmlFor={`sub-name-${sub.id}`} className="block text-sm font-medium text-gray-700">
@@ -263,7 +291,7 @@ export default function ExperienceSection({ experience, onChange }: ExperienceSe
                       rows={3}
                       className="w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200 font-mono text-sm"
                     />
-                    <p className="text-xs text-gray-500">One bullet per line.</p>
+                    <p className="text-xs text-gray-500">One bullet per line, without bullet characters.</p>
                   </div>
                 </div>
               ))}

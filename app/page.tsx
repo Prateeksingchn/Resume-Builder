@@ -11,7 +11,14 @@ import CertificationsSection from './components/Certifications';
 import AchievementsSection from './components/Achievements';
 import ProjectsSection from './components/Projects';
 import type { ResumePDFProps } from './components/ResumePDF';
-import { Achievement, ExperienceEntry, normalizeAchievements, normalizeExperience } from './lib/resume';
+import {
+  Achievement,
+  ExperienceEntry,
+  entryHasContent,
+  experienceHasContent,
+  normalizeAchievements,
+  normalizeExperience,
+} from './lib/resume';
 import { HiChevronRight, HiDownload, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar } from 'react-icons/hi';
 import { saveAs } from 'file-saver';
 
@@ -29,12 +36,14 @@ function PreviewPlaceholder() {
   );
 }
 
-// Navigation items with icons
+// Navigation items with icons, in the order the sections print in the PDF (ResumePDF.tsx):
+// header (personal info), summary, experience, education, projects, skills, certifications,
+// achievements.
 const navigationItems = [
   { id: 'personal', name: 'Personal Info', icon: HiUser },
   { id: 'summary', name: 'Profile Summary', icon: HiDocumentText },
-  { id: 'education', name: 'Education', icon: HiAcademicCap },
   { id: 'experience', name: 'Experience', icon: HiBriefcase },
+  { id: 'education', name: 'Education', icon: HiAcademicCap },
   { id: 'projects', name: 'Projects', icon: HiCollection },
   { id: 'skills', name: 'Skills', icon: HiCode },
   { id: 'certifications', name: 'Certifications', icon: HiBadgeCheck },
@@ -121,17 +130,18 @@ export default function Home() {
     [personalInfo, profileSummary, education, experience, skills, certifications, projects, achievements]
   );
 
-  // Calculate progress
+  // Calculate progress. A section counts once it has something that prints: a just-added,
+  // still-blank entry does not count (the PDF skips it too).
   const calculateProgress = () => {
     const sections = {
-      personal: Object.values(personalInfo).some(val => val !== ''),
-      summary: profileSummary !== '',
-      education: education.length > 0,
-      experience: experience.length > 0,
+      personal: Object.values(personalInfo).some((val) => typeof val === 'string' && val.trim() !== ''),
+      summary: profileSummary.trim() !== '',
+      experience: experience.some(experienceHasContent),
+      education: education.some(entryHasContent),
+      projects: projects.some(entryHasContent),
       skills: skills.length > 0,
-      projects: projects.length > 0,
-      certifications: certifications.length > 0,
-      achievements: achievements.length > 0,
+      certifications: certifications.some(entryHasContent),
+      achievements: achievements.some((a) => a.title.trim() !== ''),
     };
     
     const completedSections = Object.values(sections).filter(Boolean).length;
@@ -223,10 +233,10 @@ export default function Home() {
                   
                   {/* Navigation Items */}
                   <div className="space-y-1">
-                    {navigationItems.map((item, index) => {
+                    {navigationItems.map((item) => {
                       const Icon = item.icon;
                       return (
-                        <a 
+                        <a
                           key={item.id}
                           href={`#${item.id}`}
                           className={`flex items-center gap-3 p-3 rounded-lg text-sm font-medium transition-all duration-200 ${
@@ -235,6 +245,7 @@ export default function Home() {
                               : 'text-gray-600 hover:bg-gray-50'
                           }`}
                           onClick={() => setActiveSection(item.id)}
+                          aria-current={activeSection === item.id ? 'page' : undefined}
                         >
                           <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors duration-200 ${
                             activeSection === item.id ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'
@@ -242,9 +253,10 @@ export default function Home() {
                             <Icon className="w-4 h-4" />
                           </div>
                           {item.name}
-                          <HiChevronRight className={`ml-auto transition-transform duration-200 ${
-                            activeSection === item.id ? 'transform rotate-90' : ''
-                          }`} />
+                          <HiChevronRight
+                            aria-hidden="true"
+                            className={`ml-auto ${activeSection === item.id ? 'text-blue-600' : 'text-gray-300'}`}
+                          />
                         </a>
                       );
                     })}
@@ -262,7 +274,7 @@ export default function Home() {
                 <span className="font-medium text-gray-900">Resume Details</span>
                 <HiChevronRight className="text-gray-400" />
                 <span className="text-blue-600 font-medium">
-                  {activeSection.charAt(0).toUpperCase() + activeSection.slice(1)}
+                  {navigationItems.find((item) => item.id === activeSection)?.name ?? activeSection}
                 </span>
               </div>
 
