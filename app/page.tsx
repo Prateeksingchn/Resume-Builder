@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import PersonalInfo from './components/PersonalInfo';
 import ProfileSummary from './components/ProfileSummary';
@@ -16,11 +16,16 @@ import {
   ExperienceEntry,
   entryHasContent,
   experienceHasContent,
+  emptyPersonalInfo,
   normalizeAchievements,
   normalizeExperience,
+  normalizePersonalInfo,
+  type PersonalInfoData,
 } from './lib/resume';
-import { HiChevronRight, HiDownload, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar } from 'react-icons/hi';
+import { HiChevronRight, HiDownload, HiOutlineDocumentDuplicate, HiUser, HiDocumentText, HiBriefcase, HiAcademicCap, HiCode, HiCollection, HiBadgeCheck, HiStar } from 'react-icons/hi';
 import { saveAs } from 'file-saver';
+import { makeSampleResume } from './lib/sampleResume';
+import ConfirmDialog from './components/ui/ConfirmDialog';
 
 // The live preview is the real PDF, drawn with pdf.js; both only work in the browser.
 const ResumeViewer = dynamic(() => import('./components/ResumeViewer'), {
@@ -51,17 +56,7 @@ const navigationItems = [
 ];
 
 export default function Home() {
-  const [personalInfo, setPersonalInfo] = useState<any>({
-    name: '',
-    designation: '',
-    email: '',
-    phone: '',
-    location: '',
-    portfolio: '',
-    github: '',
-    twitter: '',
-    linkedin: '',
-  });
+  const [personalInfo, setPersonalInfo] = useState<PersonalInfoData>(emptyPersonalInfo);
   const [profileSummary, setProfileSummary] = useState<string>('');
   const [education, setEducation] = useState<any[]>([]);
   const [experience, setExperience] = useState<ExperienceEntry[]>([]);
@@ -72,6 +67,7 @@ export default function Home() {
 
   const [activeSection, setActiveSection] = useState('personal');
   const [isDownloading, setIsDownloading] = useState(false);
+  const [confirmSampleOpen, setConfirmSampleOpen] = useState(false);
   // True once saved data has been read from localStorage (client-only, after mount).
   const [hydrated, setHydrated] = useState(false);
 
@@ -86,7 +82,9 @@ export default function Home() {
       }
     };
     const pi = load('personalInfo');
-    if (pi !== undefined) setPersonalInfo(pi);
+    // Older saves have a free-text tagline ("designation") and no tag list: it becomes one
+    // tag holding the whole string (see normalizePersonalInfo in app/lib/resume.ts).
+    if (pi !== undefined) setPersonalInfo(normalizePersonalInfo(pi));
     const ps = load('profileSummary');
     if (ps !== undefined) setProfileSummary(ps);
     const ed = load('education');
@@ -134,7 +132,9 @@ export default function Home() {
   // still-blank entry does not count (the PDF skips it too).
   const calculateProgress = () => {
     const sections = {
-      personal: Object.values(personalInfo).some((val) => typeof val === 'string' && val.trim() !== ''),
+      personal:
+        personalInfo.taglineTags.length > 0 ||
+        Object.values(personalInfo).some((val) => typeof val === 'string' && val.trim() !== ''),
       summary: profileSummary.trim() !== '',
       experience: experience.some(experienceHasContent),
       education: education.some(entryHasContent),
@@ -149,6 +149,25 @@ export default function Home() {
   };
 
   const progress = calculateProgress();
+  // Anything the user has entered (the same test as the progress bar: blank entries don't count).
+  const hasExistingData = progress > 0;
+
+  // "Load example resume": fills every section with makeSampleResume(). Replaces everything,
+  // so it only runs straight away on an empty resume; otherwise the user confirms first.
+  const loadSample = () => {
+    const sample = makeSampleResume();
+    setPersonalInfo(sample.personalInfo);
+    setProfileSummary(sample.profileSummary);
+    setExperience(sample.experience);
+    setEducation(sample.education);
+    setProjects(sample.projects);
+    setSkills(sample.skills);
+    setCertifications(sample.certifications);
+    setAchievements(sample.achievements);
+    setConfirmSampleOpen(false);
+  };
+  const requestSample = () => (hasExistingData ? setConfirmSampleOpen(true) : loadSample());
+  const cancelSample = useCallback(() => setConfirmSampleOpen(false), []);
 
   const handleDownloadPDF = async () => {
     if (isDownloading) return;
@@ -176,13 +195,21 @@ export default function Home() {
       {/* Modern Top Bar */}
       <div className="bg-white shadow-md sticky top-0 z-50">
         <div className="max-w-8xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-4">
+          <div className="flex items-baseline gap-3">
             <h1 className="text-2xl font-bold text-gray-900">Resume Builder</h1>
             <span className="text-sm text-gray-500">v1.0</span>
+            <span className="text-sm font-medium text-gray-600 border-l border-gray-300 pl-3">ATS-Friendly Resumes</span>
           </div>
-          <div className="text-sm text-gray-600">
-            <span className="font-medium">ATS-Friendly Resumes</span>
-          </div>
+          <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={requestSample}
+            disabled={!hydrated}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 font-medium hover:bg-gray-50 transition-colors duration-200 disabled:opacity-50"
+          >
+            <HiOutlineDocumentDuplicate className="w-4 h-4" aria-hidden="true" />
+            Load example resume
+          </button>
           <button 
             id="download-btn"
             onClick={handleDownloadPDF}
@@ -206,8 +233,24 @@ export default function Home() {
               </>
             )}
           </button>
+          </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmSampleOpen}
+        title="Replace your resume with the example?"
+        confirmLabel="Replace with example"
+        onConfirm={loadSample}
+        onCancel={cancelSample}
+      >
+        <p>
+          Loading the example resume replaces everything you have entered in every section
+          (personal info, summary, experience, education, projects, skills, certifications and
+          achievements).
+        </p>
+        <p className="font-medium text-gray-800">This can&apos;t be undone. Download your PDF first if you want to keep a copy.</p>
+      </ConfirmDialog>
 
       {/* Main Content */}
       <div className="max-w-8xl mx-auto px-4 sm:px-6 lg:px-4 py-8">

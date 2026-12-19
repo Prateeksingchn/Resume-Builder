@@ -112,3 +112,70 @@ export const experienceHasContent = (e: ExperienceEntry) =>
 export const entryHasContent = (entry: Record<string, unknown>) =>
   Object.entries(entry).some(([key, value]) => key !== 'id' && filled(value));
 
+// ---- Personal info and the header tagline --------------------------------------------
+
+export interface PersonalInfoData {
+  name: string;
+  /** The header tagline as short tags, in print order (e.g. "Backend Engineer", "Go"). */
+  taglineTags: string[];
+  /**
+   * Legacy free-text tagline. No longer edited directly: kept equal to
+   * taglineText(taglineTags) so older saves and builds still read a correct value.
+   */
+  designation: string;
+  email: string;
+  phone: string;
+  location: string;
+  portfolio: string;
+  github: string;
+  twitter: string;
+  linkedin: string;
+}
+
+/** Separator between tagline tags, in the PDF header and in the legacy `designation` field. */
+export const TAGLINE_SEPARATOR = ' • ';
+
+export const taglineText = (tags: string[]) =>
+  tags.map((t) => t.trim()).filter(Boolean).join(TAGLINE_SEPARATOR);
+
+export const emptyPersonalInfo = (): PersonalInfoData => ({
+  name: '',
+  taglineTags: [],
+  designation: '',
+  email: '',
+  phone: '',
+  location: '',
+  portfolio: '',
+  github: '',
+  twitter: '',
+  linkedin: '',
+});
+
+/**
+ * Reads saved personal info. Saves from before tag lists have only the free-text
+ * `designation`: the whole string becomes a single tag, never split (splitting on commas or
+ * bullets would guess wrong for values like "Engineer, Payments"). A save that already has
+ * `taglineTags` keeps them as they are.
+ */
+export function normalizePersonalInfo(raw: unknown): PersonalInfoData {
+  const p = isObj(raw) ? raw : {};
+  const legacy = str(p.designation);
+  const taglineTags = Array.isArray(p.taglineTags)
+    ? p.taglineTags.map(str).map((t) => t.trim()).filter(Boolean)
+    : legacy.trim()
+      ? [legacy.trim()]
+      : [];
+  return {
+    ...p,
+    name: str(p.name),
+    taglineTags,
+    designation: Array.isArray(p.taglineTags) ? taglineText(taglineTags) : legacy,
+    email: str(p.email),
+    phone: str(p.phone),
+    location: str(p.location),
+    portfolio: str(p.portfolio),
+    github: str(p.github),
+    twitter: str(p.twitter),
+    linkedin: str(p.linkedin),
+  };
+}

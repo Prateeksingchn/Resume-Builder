@@ -3,8 +3,10 @@ import { Document, Page, View, Text, Link, StyleSheet, Font } from '@react-pdf/r
 import {
   entryHasContent,
   experienceHasContent,
+  taglineText,
   type Achievement,
   type ExperienceEntry,
+  type PersonalInfoData,
 } from '../lib/resume';
 
 /*
@@ -56,17 +58,7 @@ export function registerResumeFonts(baseUrl: string) {
 // ---- Data ---------------------------------------------------------------------------
 
 export interface ResumePDFProps {
-  personalInfo: {
-    name: string;
-    designation: string;
-    email: string;
-    phone: string;
-    location: string;
-    portfolio: string;
-    github: string;
-    twitter: string;
-    linkedin: string;
-  };
+  personalInfo: PersonalInfoData;
   profileSummary: string;
   education: any[];
   experience: ExperienceEntry[];
@@ -284,7 +276,11 @@ export default function ResumePDF({
     (skillGroups[s.category] = skillGroups[s.category] || []).push(s);
   });
 
-  const tagline = (personalInfo.designation || '').trim();
+  // Header tagline: the tags joined with " • ". Falls back to the legacy free-text value if
+  // the tag list is missing (normalizePersonalInfo always sets it for saved data).
+  const tagline = Array.isArray(personalInfo.taglineTags)
+    ? taglineText(personalInfo.taglineTags)
+    : (personalInfo.designation || '').trim();
 
   const blocks: Block[] = [];
 
