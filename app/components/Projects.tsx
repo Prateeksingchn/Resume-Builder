@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { FaGithub, FaGlobe } from 'react-icons/fa';
-import { MdAdd, MdDelete, MdCode, MdInfo } from 'react-icons/md';
+import { MdAdd, MdCode, MdInfo } from 'react-icons/md';
+import ConfirmDeleteButton from './ui/ConfirmDeleteButton';
 
 interface Project {
   id: string;
@@ -103,12 +104,10 @@ export default function ProjectsSection({ projects, onChange }: ProjectsSectionP
                 </h3>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => removeProject(proj.id)}
-                  className="text-gray-400 hover:text-red-500 transition-colors p-2 hover:bg-red-50 rounded-lg"
-                >
-                  <MdDelete className="w-5 h-5" />
-                </button>
+                <ConfirmDeleteButton
+                  itemLabel={proj.name.trim() || `Project #${index + 1}`}
+                  onConfirm={() => removeProject(proj.id)}
+                />
               </div>
             </div>
 
@@ -153,14 +152,13 @@ export default function ProjectsSection({ projects, onChange }: ProjectsSectionP
                 <textarea
                   value={proj.description}
                   onChange={(e) => updateProject(proj.id, 'description', e.target.value)}
-                  placeholder="• Developed a full-stack e-commerce platform with user authentication
-• Implemented secure payment processing using Stripe
-• Integrated real-time inventory management system
-• Achieved 30% improvement in page load times"
+                  placeholder={`Developed a full-stack e-commerce platform with user authentication
+Implemented secure payment processing using Stripe
+Achieved 30% improvement in page load times`}
                   rows={6}
                   className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200 font-mono text-sm"
                 />
-                <p className="text-xs text-gray-500">Use bullet points (•) to highlight key features and achievements</p>
+                <p className="text-xs text-gray-500">One feature or achievement per line. Don&apos;t type bullet characters (•, -, *): the resume adds the bullets.</p>
               </div>
 
               {/* Project Links */}

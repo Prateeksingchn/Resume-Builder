@@ -1,20 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { FaGithub, FaLinkedin, FaTwitter, FaGlobe } from 'react-icons/fa';
 import { MdEmail, MdPhone, MdLocationOn } from 'react-icons/md';
-
-interface PersonalInfoData {
-  name: string;
-  designation: string;
-  email: string;
-  phone: string;
-  location: string;
-  portfolio: string;
-  github: string;
-  twitter: string;
-  linkedin: string;
-}
+import { PersonalInfoData, TAGLINE_SEPARATOR, taglineText } from '../lib/resume';
+import TagListInput from './ui/TagListInput';
 
 interface PersonalInfoProps {
   data: PersonalInfoData;
@@ -48,17 +38,20 @@ export default function PersonalInfo({ data, onChange }: PersonalInfoProps) {
               />
             </div>
 
-            {/* Designation Input */}
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-700">
-                Current Role <span className="text-red-500">*</span>
+            {/* Tagline: ordered tags, printed under the name joined with " • ". The legacy
+                `designation` string is kept in step (see PersonalInfoData). */}
+            <div className="space-y-1.5 md:col-span-2">
+              <label htmlFor="tagline-tag" className="block text-sm font-medium text-gray-700">
+                Tagline <span className="text-red-500">*</span>
               </label>
-              <input
-                type="text"
-                value={data.designation}
-                onChange={(e) => onChange({ ...data, designation: e.target.value })}
-                placeholder="Full Stack Developer"
-                className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+              <TagListInput
+                id="tagline-tag"
+                tags={data.taglineTags}
+                separator={TAGLINE_SEPARATOR}
+                onChange={(taglineTags) =>
+                  onChange({ ...data, taglineTags, designation: taglineText(taglineTags) })
+                }
+                placeholder="e.g. Full Stack Developer, then press Enter"
               />
             </div>
           </div>

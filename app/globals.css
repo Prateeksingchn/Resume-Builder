@@ -136,43 +136,6 @@ body {
   @apply text-white !important;
 }
 
-@page {
-    size: A4;
-    margin: 0;
-}
-
-@media print {
-    body {
-        margin: 0;
-        padding: 0;
-    }
-    
-    .resume-preview {
-        padding: 20mm !important;
-    }
-    
-    .contact-info {
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        gap: 1rem !important;
-    }
-    
-    .social-links {
-        display: flex !important;
-        justify-content: center !important;
-        align-items: center !important;
-        gap: 1.5rem !important;
-    }
-    
-    svg {
-        width: 12px !important;
-        height: 12px !important;
-        display: inline-block !important;
-        vertical-align: middle !important;
-    }
-}
-
 /* Add these styles to your globals.css */
 .header-section {
   text-align: center;
@@ -229,40 +192,4 @@ body {
   display: inline-block;
   margin-right: 2px;
   flex-shrink: 0;
-}
-
-@media print {
-  html, body {
-    height: 100%;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden;
-  }
-
-  #resume-preview {
-    margin: 0;
-    padding: 20mm;
-    transform: none !important;
-    height: 100%;
-    width: 100%;
-    position: absolute;
-    left: 0;
-    top: 0;
-    background: white;
-  }
-
-  .resume-container {
-    transform: none !important;
-    width: 100% !important;
-    margin: 0 !important;
-  }
-}
-
-/* Hide elements when printing */
-@media print {
-  button,
-  nav,
-  .no-print {
-    display: none !important;
-  }
 }
