@@ -1,0 +1,168 @@
+// Prisma 7 schema. The connection URL is not set here: prisma.config.ts gives the CLI
+// (migrate, studio) its URL, and app/lib/db.ts gives the app its URL through a driver adapter.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Auth.js (@auth/prisma-adapter) ──────────────────────────────────────────
+// User, Account, Session and VerificationToken follow the adapter's required shape.
+// Field names must stay as they are; table names are mapped to snake_case.
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime? @map("email_verified")
+  image         String?
+  /// bcrypt hash for the Credentials provider. Null for users who only sign in via OAuth.
+  passwordHash  String?   @map("password_hash")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  accounts Account[]
+  sessions Session[]
+  apiKeys  UserApiKey[]
+  resumes  Resume[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String  @map("user_id")
+  type              String
+  provider          String
+  providerAccountId String  @map("provider_account_id")
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+/// Used only by database sessions. The Credentials provider requires JWT sessions, so this
+/// table stays empty until an OAuth/email provider with database sessions is added.
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique @map("session_token")
+  userId       String   @map("user_id")
+  expires      DateTime
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── BYOK: the user's own AI provider keys ───────────────────────────────────
+
+/// Mirrors KeyStatus in app/lib/apiKeys.ts.
+enum KeyValidationStatus {
+  UNTESTED
+  VALID
+  INVALID
+  UNCONFIRMED // the provider or network failed, so the key could not be checked
+
+  @@map("key_validation_status")
+}
+
+/// One key per (user, provider). The plaintext key is never stored: only AES-256-GCM
+/// ciphertext with its IV and auth tag, plus a short hint for display.
+model UserApiKey {
+  id       String @id @default(cuid())
+  userId   String @map("user_id")
+  /// Provider id from the registry in app/lib/aiProviders.ts (e.g. "openai").
+  provider String
+
+  encryptedKey String @map("encrypted_key") // base64 ciphertext
+  iv           String // base64, 12 bytes
+  authTag      String @map("auth_tag") // base64, 16 bytes
+  /// Which server-side encryption key was used, so keys can be rotated later.
+  keyVersion   Int    @default(1) @map("key_version")
+  /// Display-only, e.g. "sk-…a1b2". Never enough to reconstruct the key.
+  keyHint      String @map("key_hint")
+
+  status        KeyValidationStatus @default(UNTESTED)
+  /// Last check's message (never contains key material).
+  statusMessage String?             @map("status_message")
+  validatedAt   DateTime?           @map("validated_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, provider]) // also serves lookups by userId alone
+  @@map("user_api_keys")
+}
+
+// ─── Resume storage (not used yet: localStorage is still the source of truth) ─
+
+model Resume {
+  id            String @id @default(cuid())
+  userId        String @map("user_id")
+  title         String @default("Untitled resume")
+  /// Current content: the same JSON shape the builder keeps in localStorage today.
+  data          Json
+  /// Shape version of `data`, for migrating stored resumes when the format changes.
+  schemaVersion Int    @default(1) @map("schema_version")
+  /// Highest ResumeVersion.version written for this resume; the next snapshot uses +1.
+  latestVersion Int    @default(0) @map("latest_version")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  /// Soft delete, so history survives an accidental delete.
+  deletedAt DateTime? @map("deleted_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions ResumeVersion[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("resumes")
+}
+
+/// Immutable snapshots of a resume's content.
+model ResumeVersion {
+  id            String   @id @default(cuid())
+  resumeId      String   @map("resume_id")
+  version       Int
+  data          Json
+  schemaVersion Int      @default(1) @map("schema_version")
+  /// Optional label, e.g. "Tailored for Acme – Backend Engineer".
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  @@unique([resumeId, version])
+  @@map("resume_versions")
+}

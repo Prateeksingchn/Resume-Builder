@@ -34,3 +34,12 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .qodo
+
+# env files (.env.example is the committed template)
+.env
+.env.*
+!.env.example
+
+# generated Prisma client (rebuilt by `prisma generate` on install)
+/app/generated/prisma
+.neon

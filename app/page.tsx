@@ -11,6 +11,7 @@ import CertificationsSection from './components/Certifications';
 import AchievementsSection from './components/Achievements';
 import ProjectsSection from './components/Projects';
 import Settings from './components/Settings';
+import UserMenu from './components/UserMenu';
 import type { ResumePDFProps } from './components/ResumePDF';
 import {
   Achievement,
@@ -239,6 +240,7 @@ export default function Home() {
               </>
             )}
           </button>
+          <UserMenu />
           </div>
         </div>
       </div>
